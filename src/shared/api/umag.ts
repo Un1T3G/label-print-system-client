@@ -4,7 +4,7 @@ export const UMAG_SIGNIN_URL =
 export const UMAG_BASIC_AUTH =
   process.env.UMAG_BASIC_AUTH || 'Basic Kzk5OCAoOTQpIDE0Ny00My00NzokMTQ3NDM0N25O';
 export const UMAG_API_VER = process.env.UMAG_API_VER || '1.4';
-export const UMAG_CLIENT_VER = process.env.UMAG_CLIENT_VER || 'angular_cabinet_20.1.9';
+export const UMAG_CLIENT_VER = process.env.UMAG_CLIENT_VER || 'angular_cabinet_20.11.0';
 export const UMAG_REFERER = process.env.UMAG_REFERER || 'https://web.umag.uz/';
 export const UMAG_API_URL = `https://api.umag.kz/rest/cabinet/nom/product/search?storeId=${STORE_ID}`;
 
