@@ -52,6 +52,10 @@ export interface UmagSupplyProductItem {
     fullName?: string | null;
     type?: number;
     measure?: number;
+    measureName?: string;
+    aliases?: string;
+    aliasList?: string[];
+    weightAliasList?: string[];
   };
   productDetail?: {
     arrivalCost?: number;

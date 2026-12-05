@@ -136,6 +136,109 @@ export async function getSupplyDetailsHandler(
     }
 
     const data: UmagSupplyDetails = await response.json();
+
+    // Enrich supply products with aliasList/weightAliasList (PLU codes) from catalog search,
+    // because /opr/supplies/{id} omits aliases on product objects.
+    if (Array.isArray(data.supplyProducts) && data.supplyProducts.length > 0) {
+      try {
+        const uniqueBarcodes = Array.from(
+          new Set(
+            data.supplyProducts
+              .map((p) => String(p.barcode ?? '').trim())
+              .filter(Boolean)
+          )
+        );
+
+        const catalogByBarcode = new Map<
+          string,
+          {
+            aliases?: string;
+            aliasList?: string[];
+            weightAliasList?: string[];
+            type?: number;
+            measureName?: string;
+            wholesalePrice?: number;
+          }
+        >();
+
+        const CHUNK_SIZE = 100;
+        for (let i = 0; i < uniqueBarcodes.length; i += CHUNK_SIZE) {
+          const chunk = uniqueBarcodes.slice(i, i + CHUNK_SIZE);
+          const catalogRes = await fetch(
+            `https://api.umag.kz/rest/cabinet/nom/product/search?storeId=${STORE_ID}`,
+            {
+              method: 'POST',
+              headers: {
+                ...COMMON_HEADERS,
+                authorization: token,
+              },
+              body: JSON.stringify({
+                barcodes: chunk.map((b) => (/^\d+$/.test(b) ? Number(b) : b)),
+                first: 0,
+                pageSize: chunk.length,
+              }),
+            }
+          );
+
+          if (catalogRes.ok) {
+            const catalogData = (await catalogRes.json()) as {
+              content?: Array<{
+                barcode?: number | string;
+                aliases?: string;
+                aliasList?: string[];
+                weightAliasList?: string[];
+                type?: number;
+                measureName?: string;
+                wholesalePrice?: number;
+              }>;
+            };
+            for (const item of catalogData.content || []) {
+              const bc = String(item.barcode ?? '').trim();
+              if (bc) {
+                catalogByBarcode.set(bc, item);
+              }
+            }
+          }
+        }
+
+        data.supplyProducts = data.supplyProducts.map((p) => {
+          const bc = String(p.barcode ?? '').trim();
+          const cat = catalogByBarcode.get(bc);
+          if (!cat) return p;
+
+          const resolvedAliases =
+            cat.weightAliasList && cat.weightAliasList.length > 0
+              ? cat.weightAliasList
+              : cat.aliasList || [];
+
+          return {
+            ...p,
+            product: p.product
+              ? {
+                  ...p.product,
+                  aliases: cat.aliases,
+                  aliasList: resolvedAliases,
+                  weightAliasList: cat.weightAliasList || [],
+                  measureName: cat.measureName,
+                  ...(p.product.type === undefined && cat.type !== undefined ? { type: cat.type } : {}),
+                }
+              : {
+                  id: p.id,
+                  barcode: p.barcode,
+                  name: p.draftName || 'Товар без названия',
+                  type: cat.type,
+                  aliases: cat.aliases,
+                  aliasList: resolvedAliases,
+                  weightAliasList: cat.weightAliasList || [],
+                  measureName: cat.measureName,
+                },
+          };
+        });
+      } catch (enrichErr) {
+        console.warn('[Supplies] Не удалось подгрузить PLU-коды из каталога:', enrichErr);
+      }
+    }
+
     return NextResponse.json(data);
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : 'Неизвестная ошибка';

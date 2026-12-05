@@ -32,7 +32,6 @@ import { usePrintCart } from '@/features/print';
 import { isWeightProduct } from '@/features/templates';
 import type { PrintJobItem } from '@/shared/api';
 import type { UmagSupplyProductItem } from '../types';
-import { toast } from 'sonner';
 
 interface SupplyDetailsModalProps {
   supplyId: number | null;
@@ -49,13 +48,16 @@ export function SupplyDetailsModal({
   const [filterText, setFilterText] = React.useState('');
   const [addedBarcodes, setAddedBarcodes] = React.useState<Set<string>>(new Set());
 
-  // Reset local state when opened with a new ID
-  React.useEffect(() => {
+  const handleClose = () => {
     setFilterText('');
     setAddedBarcodes(new Set());
-  }, [supplyId]);
+    onClose();
+  };
 
-  const products: UmagSupplyProductItem[] = supply?.supplyProducts || [];
+  const products = React.useMemo<UmagSupplyProductItem[]>(
+    () => supply?.supplyProducts || [],
+    [supply?.supplyProducts]
+  );
 
   const filteredProducts = React.useMemo(() => {
     if (!filterText.trim()) return products;
@@ -72,6 +74,9 @@ export function SupplyDetailsModal({
     quantity: number
   ): PrintJobItem => {
     const effectivePrice =
+      (p.productDetail?.wholesalePrice && p.productDetail.wholesalePrice > 0
+        ? p.productDetail.wholesalePrice
+        : 0) ||
       p.sellingPrice ||
       p.productDetail?.sellingPrice ||
       p.price ||
@@ -84,19 +89,24 @@ export function SupplyDetailsModal({
       'Товар без названия';
 
     const isWeight = isWeightProduct({
-      type: p.product?.type ?? p.type,
-      isWeight: p.product?.type === 1 || p.product?.measure === 1 || p.type === 1,
+      type: p.product?.type,
+      isWeight: p.product?.type === 1 || p.product?.measure === 1,
+      measureName: p.product?.measureName,
       name: productName,
       fullName: p.product?.fullName || undefined,
     });
-    const aliasList = (p.product as any)?.aliasList || [];
-    const plu = aliasList[0] || (p.product as any)?.plu || '';
+
+    const aliasList =
+      p.product?.weightAliasList && p.product.weightAliasList.length > 0
+        ? p.product.weightAliasList
+        : p.product?.aliasList || [];
+    const plu = aliasList[0] || '';
 
     return {
       barcode: String(p.barcode),
       name: productName,
       price: effectivePrice,
-      measureName: isWeight ? 'кг.' : 'шт.',
+      measureName: p.product?.measureName || (isWeight ? 'кг.' : 'шт.'),
       quantity: Math.max(1, Math.round(quantity)),
       plu,
       aliasList,
@@ -130,7 +140,7 @@ export function SupplyDetailsModal({
       arrivalCost: p.arrivalCost || p.price || 0,
       sellingPrice: item.price,
       wholesalePrice: item.price,
-      aliasList: (p.product as any)?.aliasList || [],
+      aliasList: item.aliasList || [],
     }, 1);
 
     setAddedBarcodes((prev) => new Set(prev).add(String(p.barcode)));
@@ -153,7 +163,7 @@ export function SupplyDetailsModal({
   };
 
   return (
-    <Dialog open={supplyId !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={supplyId !== null} onOpenChange={(open) => !open && handleClose()}>
       <DialogContent className="w-full sm:max-w-5xl max-h-[90vh] flex flex-col p-0 gap-0 overflow-hidden">
         {/* Modal Header */}
         <DialogHeader className="p-5 pb-4 pr-14 border-b border-border/80 bg-muted/20 shrink-0">
@@ -284,6 +294,8 @@ export function SupplyDetailsModal({
                         const barcodeStr = String(p.barcode);
                         const isAdded = addedBarcodes.has(barcodeStr);
                         const isWeight = p.product?.type === 1 || p.product?.measure === 1;
+                        const pluCode =
+                          p.product?.weightAliasList?.[0] || p.product?.aliasList?.[0] || '';
                         const effectivePrice =
                           p.sellingPrice ||
                           p.productDetail?.sellingPrice ||
@@ -299,10 +311,20 @@ export function SupplyDetailsModal({
                               {barcodeStr}
                             </TableCell>
                             <TableCell
-                              className="text-xs py-2 font-medium text-foreground max-w-[340px] truncate"
+                              className="text-xs py-2 font-medium text-foreground max-w-[340px]"
                               title={p.product?.name || p.draftName || ''}
                             >
-                              {p.product?.name || p.draftName || 'Товар без названия'}
+                              <div className="truncate">
+                                {p.product?.name || p.draftName || 'Товар без названия'}
+                              </div>
+                              {isWeight && pluCode && (
+                                <Badge
+                                  variant="outline"
+                                  className="mt-0.5 text-[10px] font-mono px-1.5 py-0 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20"
+                                >
+                                  PLU: {pluCode}
+                                </Badge>
+                              )}
                             </TableCell>
                             <TableCell className="text-xs py-2 text-right font-medium whitespace-nowrap">
                               {p.quantity} {isWeight ? 'кг.' : 'шт.'}
