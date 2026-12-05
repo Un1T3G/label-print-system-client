@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/features/auth';
 import { usePrintCart, PrinterSettingsModal } from '@/features/print';
+import { useInventorySettingsQuery } from '@/features/inventory';
 import {
   PackageSearch,
   Printer,
@@ -15,6 +16,7 @@ import {
   UserCheck,
   ChevronDown,
   Truck,
+  ClipboardCheck,
 } from 'lucide-react';
 import {
   Button,
@@ -39,7 +41,10 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const { user, logout, isAdmin, isLoading } = useAuth();
   const { totalLabelsCount } = usePrintCart();
+  const { data: inventorySettings } = useInventorySettingsQuery();
   const [isPrinterSettingsOpen, setIsPrinterSettingsOpen] = React.useState(false);
+
+  const canAccessInventory = isAdmin || Boolean(inventorySettings?.canAccess);
 
   const allNavItems = [
     {
@@ -47,33 +52,40 @@ export default function DashboardLayout({
       href: '/products',
       icon: PackageSearch,
       badge: null,
-      adminOnly: false,
+      visible: true,
     },
     {
       label: 'Очередь печати',
       href: '/print',
       icon: Printer,
       badge: totalLabelsCount > 0 ? totalLabelsCount : null,
-      adminOnly: false,
+      visible: true,
+    },
+    {
+      label: 'Инвентаризация',
+      href: '/inventory',
+      icon: ClipboardCheck,
+      badge: null,
+      visible: canAccessInventory,
     },
     {
       label: 'Приемки',
       href: '/admin/supplies',
       icon: Truck,
       badge: 'Admin',
-      adminOnly: true,
+      visible: isAdmin,
     },
     {
       label: 'Шаблоны печати',
       href: '/admin/templates',
       icon: Sliders,
       badge: 'Admin',
-      adminOnly: true,
+      visible: isAdmin,
     },
   ];
 
 
-  const navItems = allNavItems.filter((item) => !item.adminOnly || isAdmin);
+  const navItems = allNavItems.filter((item) => item.visible);
 
   const getInitials = (name?: string) => {
     if (!name) return 'U';

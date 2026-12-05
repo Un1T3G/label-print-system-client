@@ -37,3 +37,50 @@ model SystemSetting {
   value     String
   updatedAt DateTime @updatedAt
 }
+
+enum InventoryStatus {
+  IN_PROGRESS
+  DRAFT_SENT
+  COMPLETED
+  CANCELLED
+}
+
+model InventorySession {
+  id             String          @id @default(uuid())
+  title          String
+  comment        String          @default("")
+  status         InventoryStatus @default(IN_PROGRESS)
+  createdById    String
+  createdByName  String
+  createdByRole  Role
+  umagDebitId    Int?
+  umagDebitState String?
+  umagDecomId    Int?
+  umagDecomState String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  completedAt    DateTime?
+  items          InventoryItem[]
+
+  @@index([status, createdAt(sort: Desc)])
+}
+
+model InventoryItem {
+  id           String           @id @default(uuid())
+  sessionId    String
+  session      InventorySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  barcode      String
+  productId    Int?
+  name         String
+  measureUnit  String           @default("шт.")
+  isWeight     Boolean          @default(false)
+  expectedQty  Float            @default(0)
+  actualQty    Float            @default(0)
+  arrivalCost  Float            @default(0)
+  sellingPrice Float            @default(0)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([sessionId, barcode])
+  @@index([sessionId])
+}
