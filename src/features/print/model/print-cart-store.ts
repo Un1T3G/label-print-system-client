@@ -32,7 +32,7 @@ export const usePrintCartStore = create<PrintCartState>()(
           // Silently increment — no toast spam, but ensure plu/aliasList/isWeight/price are updated if missing
           const effectivePrice =
             product.wholesalePrice ||
-            (product as any).price ||
+            (product as UmagProduct & { price?: number }).price ||
             product.sellingPrice ||
             0;
 
@@ -54,7 +54,7 @@ export const usePrintCartStore = create<PrintCartState>()(
           toast.success(`"${product.name}" добавлен в очередь`);
           const effectivePrice =
             product.wholesalePrice ||
-            (product as any).price ||
+            (product as UmagProduct & { price?: number }).price ||
             product.sellingPrice ||
             0;
 

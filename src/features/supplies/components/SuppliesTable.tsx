@@ -85,6 +85,11 @@ export function SuppliesTable({
                 const arrival = Math.round(supply.arrivalCost || supply.amount || 0);
                 const selling = Math.round(supply.sellingCost || 0);
                 const margin = selling > arrival ? selling - arrival : 0;
+                const isDraft =
+                  supply.paymentType === 2 &&
+                  !supply.account &&
+                  supply.paymentAmount === 0 &&
+                  supply.debt === 0;
 
                 return (
                   <TableRow
@@ -94,8 +99,16 @@ export function SuppliesTable({
                   >
                     {/* Document ID */}
                     <TableCell className="py-3 font-mono font-medium text-xs text-foreground">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="text-primary font-semibold">#{supply.id}</span>
+                        {isDraft && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] px-1.5 py-0 h-4 border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10"
+                          >
+                            Черновик
+                          </Badge>
+                        )}
                         {supply.isOcr && (
                           <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">
                             OCR

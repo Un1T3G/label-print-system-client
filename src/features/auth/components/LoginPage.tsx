@@ -85,25 +85,25 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center p-4 bg-muted/20 transition-colors">
+    <div className="ambient-mesh min-h-screen relative flex items-center justify-center p-4 transition-colors">
       <div className="absolute top-4 right-4">
-        <ThemeToggle />
+        <ThemeToggle className="glass-panel border-0" />
       </div>
       <div className="w-full max-w-md">
         {/* Header Branding */}
-        <div className="text-center mb-8 flex flex-col items-center">
-          <div className="size-14 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-4 text-primary shadow-xs">
+        <div className="text-center mb-7 flex flex-col items-center">
+          <div className="size-14 rounded-2xl bg-primary/12 border border-primary/25 flex items-center justify-center mb-4 text-primary shadow-sm">
             <Store className="size-7" />
           </div>
           <h1 className="text-2xl font-bold text-foreground tracking-tight">
-            Помощник консультанта
+            <span className="text-primary">ALPAMIS</span> Market
           </h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Каталог товаров, актуальные цены и печать ценников
+            Каталог товаров, актуальные цены, печать и инвентаризация
           </p>
         </div>
 
-        <Card className="shadow-lg backdrop-blur-sm">
+        <Card glass className="rounded-3xl [--card-spacing:--spacing(6)]">
           <CardHeader className="gap-1 pb-4">
             <CardTitle className="text-xl">
               {isAdminRequested ? 'Вход администратора' : 'Авторизация'}

@@ -16,6 +16,7 @@ import {
   zeroNegativeStock,
   type UpsertInventoryItemPayload,
 } from '../api/client';
+import type { InventoryItemDto, InventorySessionDto } from '../types';
 
 export const inventoryKeys = {
   settings: ['inventory', 'settings'] as const,
@@ -103,23 +104,145 @@ export function useStockSearchQuery(query: string, enabled = true) {
 
 export function useUpsertInventoryItemMutation(sessionId: string) {
   const queryClient = useQueryClient();
+  const detailKey = inventoryKeys.detail(sessionId);
+  const mutationKey = ['inventory', 'upsert', sessionId] as const;
+
   return useMutation({
+    mutationKey,
     mutationFn: (payload: UpsertInventoryItemPayload) =>
       upsertInventoryItem(sessionId, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.detail(sessionId) });
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.list });
+    onMutate: async (payload) => {
+      await queryClient.cancelQueries({ queryKey: detailKey });
+      const previous = queryClient.getQueryData<{ session: InventorySessionDto }>(detailKey);
+
+      if (previous?.session) {
+        const items = [...previous.session.items];
+        const idx = items.findIndex((i) => i.barcode === payload.barcode);
+        const existing = idx >= 0 ? items[idx] : null;
+        const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+        const nextActual =
+          typeof payload.setActualQty === 'number'
+            ? Math.max(0, round3(payload.setActualQty))
+            : Math.max(
+                0,
+                round3((existing ? existing.actualQty : 0) + (payload.deltaQty ?? 1))
+              );
+
+        const expectedQty =
+          typeof payload.expectedQty === 'number'
+            ? round3(payload.expectedQty)
+            : existing?.expectedQty ?? 0;
+
+        const optimisticItem: InventoryItemDto = existing
+          ? {
+              ...existing,
+              actualQty: nextActual,
+              expectedQty,
+              diffQty: round3(nextActual - expectedQty),
+              updatedAt: new Date().toISOString(),
+            }
+          : {
+              id: `temp-${payload.barcode}`,
+              sessionId,
+              barcode: payload.barcode,
+              productId: payload.productId ?? null,
+              name: payload.name || payload.barcode,
+              measureUnit: payload.measureUnit || (payload.isWeight ? 'кг.' : 'шт.'),
+              isWeight: Boolean(payload.isWeight),
+              expectedQty,
+              actualQty: nextActual,
+              arrivalCost: payload.arrivalCost ?? 0,
+              sellingPrice: payload.sellingPrice ?? 0,
+              diffQty: round3(nextActual - expectedQty),
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            };
+
+        if (idx >= 0) {
+          items[idx] = optimisticItem;
+        } else {
+          items.unshift(optimisticItem);
+        }
+
+        queryClient.setQueryData<{ session: InventorySessionDto }>(detailKey, {
+          session: { ...previous.session, items },
+        });
+      }
+
+      return { previous };
+    },
+    onSuccess: (data) => {
+      const current = queryClient.getQueryData<{ session: InventorySessionDto }>(detailKey);
+      if (current?.session) {
+        const hasMoreInFlight = queryClient.isMutating({ mutationKey }) > 1;
+        queryClient.setQueryData<{ session: InventorySessionDto }>(detailKey, {
+          session: {
+            ...current.session,
+            items: current.session.items.map((item) =>
+              item.barcode === data.item.barcode
+                ? {
+                    ...data.item,
+                    ...(hasMoreInFlight
+                      ? {
+                          actualQty: item.actualQty,
+                          diffQty: item.diffQty,
+                        }
+                      : {}),
+                  }
+                : item
+            ),
+          },
+        });
+      }
+    },
+    onError: (_err, _payload, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(detailKey, context.previous);
+      }
+    },
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey }) <= 1) {
+        queryClient.invalidateQueries({ queryKey: detailKey });
+        queryClient.invalidateQueries({ queryKey: inventoryKeys.list });
+      }
     },
   });
 }
 
 export function useDeleteInventoryItemMutation(sessionId: string) {
   const queryClient = useQueryClient();
+  const detailKey = inventoryKeys.detail(sessionId);
+  const mutationKey = ['inventory', 'delete-item', sessionId] as const;
+
   return useMutation({
+    mutationKey,
     mutationFn: (itemId: string) => deleteInventoryItem(sessionId, itemId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.detail(sessionId) });
-      queryClient.invalidateQueries({ queryKey: inventoryKeys.list });
+    onMutate: async (itemId) => {
+      await queryClient.cancelQueries({ queryKey: detailKey });
+      const previous = queryClient.getQueryData<{ session: InventorySessionDto }>(detailKey);
+
+      if (previous?.session) {
+        queryClient.setQueryData<{ session: InventorySessionDto }>(detailKey, {
+          session: {
+            ...previous.session,
+            items: previous.session.items.filter((item) => item.id !== itemId),
+          },
+        });
+      }
+
+      return { previous };
+    },
+    onError: (_err, _itemId, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(detailKey, context.previous);
+      }
+    },
+    onSettled: () => {
+      if (queryClient.isMutating({ mutationKey }) <= 1) {
+        queryClient.invalidateQueries({ queryKey: detailKey });
+        queryClient.invalidateQueries({ queryKey: inventoryKeys.list });
+      }
     },
   });
 }

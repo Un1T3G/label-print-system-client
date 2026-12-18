@@ -1,14 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Geist, Geist_Mono, Inter } from 'next/font/google';
+import { Geist_Mono, Inter } from 'next/font/google';
 import '@/app/styles/globals.css';
 import { Providers } from '@/app/providers';
 import { cn } from "@/shared/lib/utils";
 
-const inter = Inter({subsets:['latin'],variable:'--font-sans'});
-
-const geistSans = Geist({
-  variable: '--font-geist-sans',
+const inter = Inter({
   subsets: ['latin', 'cyrillic'],
+  variable: '--font-inter',
 });
 
 const geistMono = Geist_Mono({
@@ -22,8 +20,8 @@ export const viewport: Viewport = {
   maximumScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
+    { media: '(prefers-color-scheme: light)', color: '#f2f5fb' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b1120' },
   ],
 };
 
@@ -49,16 +47,16 @@ export default function RootLayout({
     <html
       lang="ru"
       suppressHydrationWarning
-      className={cn("dark", "h-full", "antialiased", geistSans.variable, geistMono.variable, "font-sans", inter.variable)}
+      className={cn("dark", "h-full", "antialiased", geistMono.variable, "font-sans", inter.variable)}
     >
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('label_system_theme')||'dark';if(t==='dark'){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}else{document.documentElement.classList.remove('dark');document.documentElement.style.colorScheme='light';}}catch(e){document.documentElement.classList.add('dark');}})()`,
+            __html: `(function(){try{var t=localStorage.getItem('label_system_theme')||'dark';var parsed=t;if(t.startsWith('{')){parsed=(JSON.parse(t).state&&JSON.parse(t).state.theme)||'dark';}if(parsed==='dark'){document.documentElement.classList.add('dark');document.documentElement.style.colorScheme='dark';}else{document.documentElement.classList.remove('dark');document.documentElement.style.colorScheme='light';}}catch(e){document.documentElement.classList.add('dark');}})()`,
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-background text-foreground transition-colors duration-200">
+      <body className="min-h-dvh flex flex-col bg-background text-foreground">
         <Providers>{children}</Providers>
       </body>
     </html>

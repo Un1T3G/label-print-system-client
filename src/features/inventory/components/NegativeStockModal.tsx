@@ -144,14 +144,14 @@ export function NegativeStockModal({ isOpen, onClose }: NegativeStockModalProps)
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && !zeroMutation.isPending && onClose()}>
-        <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
+        <DialogContent className="w-[calc(100vw-1rem)] sm:max-w-4xl max-h-[92dvh] flex flex-col p-3.5 sm:p-6">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="size-5 text-amber-500" />
-              Обнуление минусовых остатков (Оприходование)
+            <DialogTitle className="flex items-center gap-2 text-base sm:text-lg pr-6">
+              <AlertTriangle className="size-5 text-amber-500 shrink-0" />
+              Обнуление минусовых остатков
             </DialogTitle>
-            <DialogDescription>
-              Загружает все товары U-Mag с остатком меньше 0 и создаёт оприходование ровно на величину минуса, чтобы вывести остаток в 0.
+            <DialogDescription className="text-xs sm:text-sm">
+              Загружает товары с остатком меньше 0 и создаёт оприходование, чтобы вывести остаток в 0.
             </DialogDescription>
           </DialogHeader>
 
@@ -183,24 +183,25 @@ export function NegativeStockModal({ isOpen, onClose }: NegativeStockModalProps)
           ) : (
             <div className="flex flex-col gap-3 min-h-0 flex-1 overflow-hidden">
               {/* Summary & Refresh */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center bg-muted/40 p-3 rounded-xl border border-border">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 items-center bg-muted/40 p-2.5 sm:p-3 rounded-xl border border-border">
                 <div>
-                  <div className="text-xs text-muted-foreground">Найдено / выбрано</div>
-                  <div className="text-base font-bold">
+                  <div className="text-[11px] sm:text-xs text-muted-foreground">Выбрано</div>
+                  <div className="text-sm sm:text-base font-bold">
                     {selectedSummary.count} из {items.length} поз.
                   </div>
                 </div>
                 <div>
-                  <div className="text-xs text-muted-foreground">Сумма оприходования (закуп.)</div>
-                  <div className="text-base font-bold font-mono">
+                  <div className="text-[11px] sm:text-xs text-muted-foreground">Сумма (закуп.)</div>
+                  <div className="text-sm sm:text-base font-bold font-mono">
                     {selectedSummary.totalAmount.toLocaleString('ru-RU')} сум
                   </div>
                 </div>
-                <div className="flex sm:justify-end">
+                <div className="col-span-2 sm:col-span-1 flex sm:justify-end">
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="w-full sm:w-auto h-9"
                     disabled={isFetching || zeroMutation.isPending}
                     onClick={() => refetch()}
                   >
@@ -211,9 +212,9 @@ export function NegativeStockModal({ isOpen, onClose }: NegativeStockModalProps)
               </div>
 
               {/* Search & Comment */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
+                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
                   <Input
                     value={searchQuery}
                     onChange={(e) => {
@@ -221,11 +222,11 @@ export function NegativeStockModal({ isOpen, onClose }: NegativeStockModalProps)
                       setVisibleLimit(100);
                     }}
                     placeholder="Поиск по названию или штрихкоду..."
-                    className="pl-8 h-9 text-sm"
+                    className="pl-8 h-10 sm:h-9 text-base sm:text-sm"
                   />
                 </div>
                 <div className="flex items-center gap-2">
-                  <Label htmlFor="neg-comment" className="text-xs shrink-0 text-muted-foreground">
+                  <Label htmlFor="neg-comment" className="text-xs shrink-0 text-muted-foreground hidden sm:inline">
                     Комментарий:
                   </Label>
                   <Input
@@ -233,72 +234,131 @@ export function NegativeStockModal({ isOpen, onClose }: NegativeStockModalProps)
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
                     placeholder="Комментарий для U-Mag"
-                    className="h-9 text-sm"
+                    className="h-10 sm:h-9 text-base sm:text-sm"
                   />
                 </div>
               </div>
 
-              {/* Preview Table */}
-              <div className="border border-border rounded-xl overflow-auto flex-1 min-h-[220px]">
-                <Table>
-                  <TableHeader className="sticky top-0 bg-background z-10 shadow-2xs">
-                    <TableRow>
-                      <TableHead className="w-10 text-center">
+              {/* Preview List (Mobile Cards + Desktop Table) */}
+              <div className="border border-border rounded-xl overflow-auto flex-1 min-h-[180px]">
+                {/* Mobile Select-All Bar */}
+                <div className="md:hidden sticky top-0 z-10 bg-popover border-b border-border px-3 py-2 flex items-center justify-between text-xs">
+                  <label className="flex items-center gap-2 cursor-pointer font-medium">
+                    <input
+                      type="checkbox"
+                      checked={
+                        filteredItems.length > 0 &&
+                        filteredItems.every((i) => !excludedBarcodes.has(i.barcode))
+                      }
+                      onChange={handleToggleAllFiltered}
+                      className="size-4.5 accent-primary cursor-pointer"
+                    />
+                    Выбрать все ({filteredItems.length})
+                  </label>
+                </div>
+
+                {/* Mobile Cards */}
+                <div className="md:hidden divide-y divide-border">
+                  {displayedItems.map((item) => {
+                    const isChecked = !excludedBarcodes.has(item.barcode);
+                    const addQty = Math.round(Math.abs(item.stockQuantity) * 1000) / 1000;
+                    return (
+                      <label
+                        key={item.barcode}
+                        className={`flex items-start gap-2.5 p-3 cursor-pointer active:bg-muted/40 ${
+                          !isChecked ? 'opacity-50' : ''
+                        }`}
+                      >
                         <input
                           type="checkbox"
-                          checked={
-                            filteredItems.length > 0 &&
-                            filteredItems.every((i) => !excludedBarcodes.has(i.barcode))
-                          }
-                          onChange={handleToggleAllFiltered}
-                          className="size-4 accent-primary cursor-pointer"
-                          title="Выбрать / снять все отфильтрованные"
+                          checked={isChecked}
+                          onChange={() => toggleBarcode(item.barcode)}
+                          className="size-4.5 mt-0.5 accent-primary shrink-0"
                         />
-                      </TableHead>
-                      <TableHead>Товар</TableHead>
-                      <TableHead className="text-right">Сейчас в U-Mag</TableHead>
-                      <TableHead className="text-right">Оприходуем</TableHead>
-                      <TableHead className="text-right hidden sm:table-cell">Закуп. цена</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {displayedItems.map((item) => {
-                      const isChecked = !excludedBarcodes.has(item.barcode);
-                      const addQty = Math.round(Math.abs(item.stockQuantity) * 1000) / 1000;
-                      return (
-                        <TableRow key={item.barcode} className={!isChecked ? 'opacity-50' : undefined}>
-                          <TableCell className="text-center">
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              onChange={() => toggleBarcode(item.barcode)}
-                              className="size-4 accent-primary cursor-pointer"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <div className="font-medium text-sm leading-snug">{item.name}</div>
-                            <div className="text-xs text-muted-foreground font-mono">
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="font-medium text-sm leading-snug">{item.name}</div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] text-muted-foreground font-mono">
                               {item.barcode}
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30 font-mono text-[11px]">
+                                {formatQty(item.stockQuantity, item.isWeight)}
+                              </Badge>
+                              <span className="text-muted-foreground text-xs">→</span>
+                              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-mono text-[11px]">
+                                +{formatQty(addQty, item.isWeight)} {item.measureUnit}
+                              </Badge>
                             </div>
-                          </TableCell>
-                          <TableCell className="text-right whitespace-nowrap">
-                            <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30 font-mono">
-                              {formatQty(item.stockQuantity, item.isWeight)} {item.measureUnit}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right whitespace-nowrap">
-                            <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-mono">
-                              +{formatQty(addQty, item.isWeight)} {item.measureUnit}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-xs text-muted-foreground hidden sm:table-cell whitespace-nowrap">
-                            {item.arrivalCost.toLocaleString('ru-RU')} сум
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block">
+                  <Table>
+                    <TableHeader className="sticky top-0 bg-background z-10 shadow-2xs">
+                      <TableRow>
+                        <TableHead className="w-10 text-center">
+                          <input
+                            type="checkbox"
+                            checked={
+                              filteredItems.length > 0 &&
+                              filteredItems.every((i) => !excludedBarcodes.has(i.barcode))
+                            }
+                            onChange={handleToggleAllFiltered}
+                            className="size-4 accent-primary cursor-pointer"
+                            title="Выбрать / снять все отфильтрованные"
+                          />
+                        </TableHead>
+                        <TableHead>Товар</TableHead>
+                        <TableHead className="text-right">Сейчас в U-Mag</TableHead>
+                        <TableHead className="text-right">Оприходуем</TableHead>
+                        <TableHead className="text-right">Закуп. цена</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {displayedItems.map((item) => {
+                        const isChecked = !excludedBarcodes.has(item.barcode);
+                        const addQty = Math.round(Math.abs(item.stockQuantity) * 1000) / 1000;
+                        return (
+                          <TableRow key={item.barcode} className={!isChecked ? 'opacity-50' : undefined}>
+                            <TableCell className="text-center">
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => toggleBarcode(item.barcode)}
+                                className="size-4 accent-primary cursor-pointer"
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <div className="font-medium text-sm leading-snug">{item.name}</div>
+                              <div className="text-xs text-muted-foreground font-mono">
+                                {item.barcode}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-right whitespace-nowrap">
+                              <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30 font-mono">
+                                {formatQty(item.stockQuantity, item.isWeight)} {item.measureUnit}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right whitespace-nowrap">
+                              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-mono">
+                                +{formatQty(addQty, item.isWeight)} {item.measureUnit}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-xs text-muted-foreground whitespace-nowrap">
+                              {item.arrivalCost.toLocaleString('ru-RU')} сум
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
 
                 {filteredItems.length > visibleLimit && (
                   <div className="p-3 text-center border-t border-border bg-muted/20">
@@ -322,7 +382,7 @@ export function NegativeStockModal({ isOpen, onClose }: NegativeStockModalProps)
               variant="ghost"
               onClick={onClose}
               disabled={zeroMutation.isPending}
-              className="sm:mr-auto"
+              className="w-full sm:w-auto sm:mr-auto order-4 sm:order-1"
             >
               Закрыть
             </Button>
@@ -334,9 +394,10 @@ export function NegativeStockModal({ isOpen, onClose }: NegativeStockModalProps)
                   variant="outline"
                   disabled={selectedItems.length === 0 || zeroMutation.isPending}
                   onClick={() => handleAction('session')}
+                  className="w-full sm:w-auto h-10 sm:h-9 order-3 sm:order-2"
                 >
                   <ClipboardList data-icon="inline-start" />
-                  Загрузить в инвентаризацию
+                  В инвентаризацию
                 </Button>
 
                 <Button
@@ -344,6 +405,7 @@ export function NegativeStockModal({ isOpen, onClose }: NegativeStockModalProps)
                   variant="secondary"
                   disabled={selectedItems.length === 0 || zeroMutation.isPending}
                   onClick={() => handleAction('draft')}
+                  className="w-full sm:w-auto h-10 sm:h-9 order-2 sm:order-3"
                 >
                   {zeroMutation.isPending ? (
                     <Loader2 className="animate-spin" data-icon="inline-start" />
@@ -357,6 +419,7 @@ export function NegativeStockModal({ isOpen, onClose }: NegativeStockModalProps)
                   type="button"
                   disabled={selectedItems.length === 0 || zeroMutation.isPending}
                   onClick={() => setConfirmProvideOpen(true)}
+                  className="w-full sm:w-auto h-11 sm:h-9 order-1 sm:order-4"
                 >
                   <CheckCircle2 data-icon="inline-start" />
                   Обнулить и провести в U-Mag

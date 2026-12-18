@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import {
   Dialog,
   DialogContent,
@@ -16,6 +17,7 @@ import {
   TableBody,
   TableCell,
   Input,
+  toast,
 } from '@/shared/ui';
 import {
   Printer,
@@ -26,8 +28,10 @@ import {
   Plus,
   Loader2,
   AlertCircle,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
-import { useSupplyDetailsQuery } from '../hooks/use-supplies';
+import { useDeleteSupplyDraftMutation, useSupplyDetailsQuery } from '../hooks/use-supplies';
 import { usePrintCart } from '@/features/print';
 import { isWeightProduct } from '@/features/templates';
 import type { PrintJobItem } from '@/shared/api';
@@ -43,6 +47,10 @@ export function SupplyDetailsModal({
   onClose,
 }: SupplyDetailsModalProps) {
   const { data: supply, isLoading, isError, error } = useSupplyDetailsQuery(supplyId);
+  const deleteMutation = useDeleteSupplyDraftMutation();
+  const isDraft = Boolean(
+    supply && (supply.providedBy === null || supply.providedBy === undefined) && supply.paymentType === 2
+  );
   const { addBatch, addItem } = usePrintCart();
 
   const [filterText, setFilterText] = React.useState('');
@@ -169,10 +177,18 @@ export function SupplyDetailsModal({
         <DialogHeader className="p-5 pb-4 pr-14 border-b border-border/80 bg-muted/20 shrink-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <DialogTitle className="text-lg font-bold tracking-tight">
                   Приемка #{supplyId}
                 </DialogTitle>
+                {isDraft && (
+                  <Badge
+                    variant="outline"
+                    className="text-xs border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10"
+                  >
+                    Черновик
+                  </Badge>
+                )}
                 <Badge variant="outline" className="text-xs bg-background/80">
                   {supply?.supplierName || 'Загрузка...'}
                 </Badge>
@@ -182,9 +198,44 @@ export function SupplyDetailsModal({
               </DialogDescription>
             </div>
 
-            {/* Quick summary badges */}
+            {/* Quick summary badges & draft actions */}
             {supply && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {isDraft && supplyId && (
+                  <>
+                    <Link href={`/admin/supplies/${supplyId}/edit`} onClick={handleClose}>
+                      <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs">
+                        <Pencil className="size-3.5" />
+                        <span>Редактировать / Провести</span>
+                      </Button>
+                    </Link>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={deleteMutation.isPending}
+                      onClick={async () => {
+                        if (!window.confirm(`Удалить черновик #${supplyId} из Umag?`)) return;
+                        try {
+                          await deleteMutation.mutateAsync(supplyId);
+                          toast.success(`Черновик #${supplyId} удалён`);
+                          handleClose();
+                        } catch (err) {
+                          toast.error(
+                            err instanceof Error ? err.message : 'Ошибка удаления черновика'
+                          );
+                        }
+                      }}
+                      className="h-8 gap-1.5 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
+                    >
+                      {deleteMutation.isPending ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="size-3.5" />
+                      )}
+                      <span>Удалить</span>
+                    </Button>
+                  </>
+                )}
                 <div className="bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-md text-right">
                   <span className="text-[10px] text-muted-foreground block uppercase font-medium">Закупка</span>
                   <span className="text-xs font-bold text-amber-600 dark:text-amber-400">

@@ -168,18 +168,22 @@ export function InventoryListPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
           <Button
             type="button"
             variant="outline"
             onClick={() => setIsNegativeModalOpen(true)}
+            className="h-10 sm:h-9 text-xs sm:text-sm px-2.5 sm:px-3"
           >
-            <AlertTriangle className="text-amber-500" data-icon="inline-start" />
-            Обнулить минусы (0)
+            <AlertTriangle className="text-amber-500 shrink-0" data-icon="inline-start" />
+            <span className="truncate">Минусы в 0</span>
           </Button>
-          <Button onClick={() => setIsCreateOpen(true)}>
-            <Plus data-icon="inline-start" />
-            Новая инвентаризация
+          <Button
+            onClick={() => setIsCreateOpen(true)}
+            className="h-10 sm:h-9 text-xs sm:text-sm px-2.5 sm:px-3"
+          >
+            <Plus className="shrink-0" data-icon="inline-start" />
+            <span className="truncate">Новая</span>
           </Button>
         </div>
       </div>
@@ -320,13 +324,13 @@ export function InventoryListPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  <div className="flex items-center gap-2 w-full sm:w-auto shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-border/60">
                     {canDelete && (
                       <Button
                         type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="text-muted-foreground hover:text-destructive"
+                        variant="outline"
+                        size="icon"
+                        className="size-10 sm:size-8 text-muted-foreground hover:text-destructive shrink-0"
                         disabled={deleteMutation.isPending}
                         onClick={() => handleDeleteSession(session.id, session.title)}
                         title="Удалить инвентаризацию"
@@ -335,7 +339,12 @@ export function InventoryListPage() {
                       </Button>
                     )}
 
-                    <Button asChild size="sm" variant={session.status === 'IN_PROGRESS' ? 'default' : 'outline'}>
+                    <Button
+                      asChild
+                      size="sm"
+                      variant={session.status === 'IN_PROGRESS' ? 'default' : 'outline'}
+                      className="flex-1 sm:flex-initial h-10 sm:h-8"
+                    >
                       <Link href={`/inventory/${session.id}`}>
                         {session.status === 'IN_PROGRESS' ? 'Продолжить' : 'Открыть'}
                         <ArrowRight data-icon="inline-end" />

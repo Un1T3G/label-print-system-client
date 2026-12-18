@@ -63,7 +63,7 @@ export function PrintQueueItemList({
               <div
                 key={item.barcode}
                 className={cn(
-                  'rounded-xl border p-3.5 sm:p-4 transition-all duration-200 flex flex-col gap-3 bg-card',
+                  'virtual-card rounded-2xl border p-3.5 sm:p-4 transition-[border-color,background-color] duration-150 flex flex-col gap-3 bg-card',
                   isSelected
                     ? 'border-primary/50 ring-2 ring-primary/20 bg-primary/[0.02] shadow-xs'
                     : 'border-border/80 hover:border-border hover:bg-muted/20'

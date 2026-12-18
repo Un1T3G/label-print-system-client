@@ -25,7 +25,7 @@ interface ProductCardProps {
   onDecrement?: (product: UmagProduct) => void;
 }
 
-export function ProductCard({
+export const ProductCard = React.memo(function ProductCard({
   product,
   inCart,
   cartCount,
@@ -48,7 +48,7 @@ export function ProductCard({
   };
 
   return (
-    <Card className="flex flex-col justify-between hover:ring-2 hover:ring-primary/20 hover:border-primary/40 transition-all duration-200 group h-full">
+    <Card className="virtual-card flex flex-col justify-between hover:border-primary/40 transition-[border-color] duration-150 group h-full">
       <CardHeader className="gap-2.5 pb-2">
         {/* Measure & Primary Barcode */}
         <div className="flex items-center justify-between gap-2">
@@ -224,4 +224,4 @@ export function ProductCard({
       </CardFooter>
     </Card>
   );
-}
+});

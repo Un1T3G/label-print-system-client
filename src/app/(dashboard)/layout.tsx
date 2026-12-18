@@ -1,8 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth';
 import { usePrintCart, PrinterSettingsModal } from '@/features/print';
 import { useInventorySettingsQuery } from '@/features/inventory';
@@ -14,9 +14,10 @@ import {
   Store,
   ShieldAlert,
   UserCheck,
-  ChevronDown,
   Truck,
   ClipboardCheck,
+  Menu,
+  X,
 } from 'lucide-react';
 import {
   Button,
@@ -24,12 +25,6 @@ import {
   ThemeToggle,
   Avatar,
   AvatarFallback,
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
 } from '@/shared/ui';
 import { cn } from '@/shared/lib/utils';
 
@@ -39,19 +34,21 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { user, logout, isAdmin, isLoading } = useAuth();
   const { totalLabelsCount } = usePrintCart();
   const { data: inventorySettings } = useInventorySettingsQuery();
-  const [isPrinterSettingsOpen, setIsPrinterSettingsOpen] = React.useState(false);
+  const [isPrinterSettingsOpen, setIsPrinterSettingsOpen] = useState(false);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
 
   const canAccessInventory = isAdmin || Boolean(inventorySettings?.canAccess);
 
-  const allNavItems = [
+  const storeNavItems = [
     {
       label: 'Каталог товаров',
       href: '/products',
       icon: PackageSearch,
-      badge: null,
+      badge: null as number | null,
       visible: true,
     },
     {
@@ -65,27 +62,32 @@ export default function DashboardLayout({
       label: 'Инвентаризация',
       href: '/inventory',
       icon: ClipboardCheck,
-      badge: null,
+      badge: null as number | null,
       visible: canAccessInventory,
     },
-    {
-      label: 'Приемки',
-      href: '/admin/supplies',
-      icon: Truck,
-      badge: 'Admin',
-      visible: isAdmin,
-    },
-    {
-      label: 'Шаблоны печати',
-      href: '/admin/templates',
-      icon: Sliders,
-      badge: 'Admin',
-      visible: isAdmin,
-    },
+  ].filter((item) => item.visible);
+
+  const adminNavItems = isAdmin
+    ? [
+        {
+          label: 'Приемки',
+          href: '/admin/supplies',
+          icon: Truck,
+          badge: null as number | null,
+        },
+        {
+          label: 'Шаблоны печати',
+          href: '/admin/templates',
+          icon: Sliders,
+          badge: null as number | null,
+        },
+      ]
+    : [];
+
+  const bottomNavItems = [
+    ...storeNavItems,
+    ...adminNavItems.map((item) => ({ ...item, isAdminBadge: true })),
   ];
-
-
-  const navItems = allNavItems.filter((item) => item.visible);
 
   const getInitials = (name?: string) => {
     if (!name) return 'U';
@@ -96,178 +98,320 @@ export default function DashboardLayout({
     return name.slice(0, 2).toUpperCase();
   };
 
-  return (
-    <div className="min-h-screen flex flex-col bg-muted/20 text-foreground transition-colors duration-200">
-      {/* Top Header */}
-      <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md border-b border-border shadow-xs transition-colors">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14 sm:h-16">
-            {/* Logo & Store */}
-            <div className="flex items-center gap-2.5">
-              <Link href="/products" className="flex items-center gap-2.5 group">
-                <div className="size-9 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-xs group-hover:opacity-90 transition-opacity">
-                  <Store className="size-4.5" />
-                </div>
-                <div>
-                  <span className="font-semibold text-sm leading-tight text-foreground block">
-                    Помощник консультанта
-                  </span>
-                  <span className="text-xs text-muted-foreground hidden sm:flex items-center gap-1.5 mt-0.5">
-                    <span className="inline-block size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    Umag: #41796
-                  </span>
-                </div>
-              </Link>
-            </div>
+  const handleLogout = async () => {
+    await logout();
+    setIsMobileDrawerOpen(false);
+    router.push('/products');
+    router.refresh();
+  };
 
-            {/* Main Navigation Tabs — desktop only */}
-            <nav className="hidden md:flex items-center gap-1">
-              {navItems.map((item) => {
-                const isActive = pathname === item.href || (item.href !== '/products' && pathname.startsWith(item.href));
+  const renderSidebarBody = (onNavigate?: () => void) => (
+    <>
+      <div className="flex flex-col gap-5 min-h-0 flex-1">
+        {/* Brand Header */}
+        <Link
+          href="/products"
+          onClick={onNavigate}
+          className="flex items-center gap-3 px-1.5 pt-1 group"
+        >
+          <div className="size-10 rounded-2xl bg-primary flex items-center justify-center text-primary-foreground shadow-sm transition-transform duration-150 group-hover:scale-[1.03]">
+            <Store className="size-5" />
+          </div>
+          <div className="min-w-0">
+            <span className="font-bold text-sm leading-tight text-foreground block truncate">
+              <span className="text-primary">ALPAMIS</span> Market
+            </span>
+            <span className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
+              <span className="inline-block size-1.5 rounded-full bg-emerald-500" />
+              Umag #41796
+            </span>
+          </div>
+        </Link>
+
+        {/* Grouped Navigation */}
+        <div className="flex-1 overflow-y-auto thin-scroll space-y-5 pr-0.5">
+          <div>
+            <div className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Магазин
+            </div>
+            <nav className="flex flex-col gap-1">
+              {storeNavItems.map((item) => {
+                const isActive =
+                  pathname === item.href ||
+                  (item.href !== '/products' && pathname.startsWith(item.href));
                 const Icon = item.icon;
 
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
+                    onClick={onNavigate}
                     className={cn(
-                      'flex items-center gap-2 px-3.5 py-2 rounded-md text-sm font-medium transition-colors relative',
+                      'flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-[transform,background-color,color] duration-150 active:scale-[0.98]',
                       isActive
-                        ? 'bg-accent text-accent-foreground font-semibold shadow-2xs'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                        ? 'bg-primary text-primary-foreground shadow-sm'
+                        : 'text-foreground/80 hover:bg-secondary hover:text-foreground'
                     )}
                   >
-                    <Icon className={cn('size-4', isActive ? 'text-foreground' : 'text-muted-foreground')} />
-                    <span>{item.label}</span>
-
-                    {item.badge !== null && typeof item.badge === 'number' && (
-                      <Badge variant="default" className="size-5 p-0 justify-center text-[11px] rounded-full">
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon className="size-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge !== null && (
+                      <Badge
+                        variant={isActive ? 'secondary' : 'default'}
+                        className={cn(
+                          'h-5 min-w-5 px-1.5 justify-center text-[11px]',
+                          isActive && 'bg-white/20 text-white'
+                        )}
+                      >
                         {item.badge}
-                      </Badge>
-                    )}
-
-                    {item.badge === 'Admin' && (
-                      <Badge variant="outline" className="text-[10px] px-1.5 py-0 uppercase font-semibold">
-                        Админ
                       </Badge>
                     )}
                   </Link>
                 );
               })}
             </nav>
+          </div>
 
-            {/* User Profile, Theme Toggle & Actions */}
+          {adminNavItems.length > 0 && (
+            <div>
+              <div className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Администрирование
+              </div>
+              <nav className="flex flex-col gap-1">
+                {adminNavItems.map((item) => {
+                  const isActive =
+                    pathname === item.href || pathname.startsWith(item.href);
+                  const Icon = item.icon;
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={onNavigate}
+                      className={cn(
+                        'flex items-center justify-between gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-[transform,background-color,color] duration-150 active:scale-[0.98]',
+                        isActive
+                          ? 'bg-primary text-primary-foreground shadow-sm'
+                          : 'text-foreground/80 hover:bg-secondary hover:text-foreground'
+                      )}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Icon className="size-4 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'text-[10px] px-1.5 py-0 uppercase font-semibold',
+                          isActive && 'border-white/30 bg-white/15 text-white'
+                        )}
+                      >
+                        Админ
+                      </Badge>
+                    </Link>
+                  );
+                })}
+              </nav>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Sidebar Footer */}
+      <div className="pt-3 mt-3 border-t border-border/70 flex flex-col gap-2.5">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            onNavigate?.();
+            setIsPrinterSettingsOpen(true);
+          }}
+          className="w-full justify-start gap-2.5 h-10 rounded-xl"
+        >
+          <Printer className="size-4 text-primary shrink-0" />
+          <span className="truncate">Сервер печати (IP)</span>
+        </Button>
+
+        {!isLoading && user ? (
+          <div className="rounded-2xl bg-secondary/75 border border-border/70 p-2.5 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Avatar size="sm">
+                  <AvatarFallback className="bg-primary/15 text-primary text-xs font-semibold">
+                    {getInitials(user.name)}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-foreground truncate">
+                    {user.name}
+                  </div>
+                  <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    {isAdmin ? (
+                      <>
+                        <ShieldAlert className="size-3 text-primary shrink-0" />
+                        <span>Администратор</span>
+                      </>
+                    ) : (
+                      <>
+                        <UserCheck className="size-3 shrink-0" />
+                        <span>Консультант</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <ThemeToggle className="shrink-0 rounded-xl" />
+            </div>
+
             <div className="flex items-center gap-1.5">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setIsPrinterSettingsOpen(true)}
-                className="text-muted-foreground hover:text-foreground"
-                title="Настройки сервера печати (IP-адрес)"
-              >
-                <Printer className="size-4" />
-              </Button>
-              <ThemeToggle />
-
-              {!isLoading && user ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-9 px-2 gap-2 text-foreground">
-                      <Avatar size="sm">
-                        <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
-                          {getInitials(user.name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="hidden sm:flex flex-col items-start text-left">
-                        <span className="text-xs font-medium leading-none max-w-[120px] truncate">
-                          {user.name}
-                        </span>
-                        <span className="text-[10px] text-muted-foreground mt-0.5">
-                          {isAdmin ? 'Администратор' : 'Консультант'}
-                        </span>
-                      </div>
-                      <ChevronDown className="size-3.5 text-muted-foreground hidden sm:inline-block" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
-                    <DropdownMenuLabel className="font-normal">
-                      <div className="flex flex-col gap-1">
-                        <p className="text-sm font-medium leading-none truncate">{user.name}</p>
-                        <p className="text-xs text-muted-foreground truncate">{user.login}</p>
-                        <div className="pt-1">
-                          {isAdmin ? (
-                            <Badge variant="secondary" className="gap-1 text-[10px]">
-                              <ShieldAlert className="size-3 text-primary" />
-                              Администратор
-                            </Badge>
-                          ) : (
-                            <Badge variant="outline" className="gap-1 text-[10px]">
-                              <UserCheck className="size-3 text-muted-foreground" />
-                              Консультант
-                            </Badge>
-                          )}
-                        </div>
-                      </div>
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => setIsPrinterSettingsOpen(true)}
-                      className="cursor-pointer"
-                    >
-                      <Printer data-icon="inline-start" />
-                      Сервер печати (IP)
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={async () => {
-                        await logout();
-                        window.location.href = '/products';
-                      }}
-                      className="cursor-pointer"
-                    >
-                      <LogOut data-icon="inline-start" />
-                      {isAdmin ? 'Выйти в режим консультанта' : 'Обновить сессию'}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : (
-                <Link href="/login">
-                  <Button size="sm" variant="outline">
-                    Войти
-                  </Button>
-                </Link>
+              {!isAdmin && (
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className="flex-1 h-8 text-xs justify-start text-muted-foreground hover:text-foreground"
+                >
+                  <Link href="/login?admin=1" onClick={onNavigate}>
+                    <ShieldAlert data-icon="inline-start" />
+                    Вход Админ
+                  </Link>
+                </Button>
               )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleLogout}
+                className={cn(
+                  'h-8 text-xs text-destructive hover:bg-destructive/12 hover:text-destructive',
+                  isAdmin ? 'w-full justify-start' : 'px-2.5'
+                )}
+              >
+                <LogOut data-icon="inline-start" />
+                {isAdmin ? 'Выйти в консультанта' : 'Сброс'}
+              </Button>
             </div>
           </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <Button asChild size="sm" variant="outline" className="flex-1">
+              <Link href="/login" onClick={onNavigate}>
+                Войти
+              </Link>
+            </Button>
+            <ThemeToggle />
+          </div>
+        )}
+      </div>
+    </>
+  );
+
+  return (
+    <div className="ambient-mesh min-h-screen w-full text-foreground">
+      <div className="mx-auto flex max-w-[1600px] flex-col lg:flex-row gap-3 lg:gap-4 p-3 md:p-4">
+        {/* Desktop Floating Glass Sidebar */}
+        <aside className="glass-panel sticky top-4 hidden h-[calc(100vh-2rem)] w-[268px] shrink-0 rounded-3xl p-3.5 lg:flex lg:flex-col justify-between">
+          {renderSidebarBody()}
+        </aside>
+
+        {/* Mobile Floating Glass Top Header */}
+        <header className="glass-panel sticky top-3 z-40 flex items-center justify-between rounded-2xl px-3 py-2 lg:hidden">
+          <div className="flex items-center gap-2 min-w-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setIsMobileDrawerOpen(true)}
+              aria-label="Открыть меню"
+              className="rounded-xl shrink-0"
+            >
+              <Menu className="size-5" />
+            </Button>
+            <Link href="/products" className="flex items-center gap-2 min-w-0">
+              <div className="size-8 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-xs shrink-0">
+                <Store className="size-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="font-bold text-sm leading-tight text-foreground block truncate">
+                  <span className="text-primary">ALPAMIS</span> Market
+                </span>
+                <span className="text-[10px] text-muted-foreground flex items-center gap-1 leading-none">
+                  <span className="inline-block size-1.5 rounded-full bg-emerald-500" />
+                  {isAdmin ? 'Админ' : 'Консультант'}
+                </span>
+              </div>
+            </Link>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setIsPrinterSettingsOpen(true)}
+              title="Настройки сервера печати (IP)"
+              className="rounded-xl"
+            >
+              <Printer className="size-4" />
+            </Button>
+            <ThemeToggle className="size-8 rounded-xl" />
+          </div>
+        </header>
+
+        {/* Main Content Workspace */}
+        <main className="flex-1 min-w-0 pb-24 md:pb-4">
+          {children}
+        </main>
+      </div>
+
+      {/* Mobile Slide-Over Glass Drawer */}
+      {isMobileDrawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <div
+            className="fixed inset-0 bg-slate-950/35"
+            onClick={() => setIsMobileDrawerOpen(false)}
+          />
+          <aside className="glass-panel fixed inset-y-0 left-0 z-50 w-[276px] max-w-[85vw] rounded-r-3xl p-4 flex flex-col justify-between">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setIsMobileDrawerOpen(false)}
+              aria-label="Закрыть меню"
+              className="absolute top-3.5 right-3.5 rounded-xl"
+            >
+              <X className="size-4" />
+            </Button>
+            {renderSidebarBody(() => setIsMobileDrawerOpen(false))}
+          </aside>
         </div>
-      </header>
+      )}
 
-      {/* Main Page Body — pb-24 on mobile to clear the fixed bottom nav */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-5 pb-24 md:pb-5">
-        {children}
-      </main>
-
-      {/* Mobile Bottom Navigation Tab Bar — fixed, only on small screens */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-t border-border">
+      {/* Mobile Bottom Glass Tab Bar */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 glass-panel border-x-0 border-b-0 rounded-t-2xl">
         <div className="flex items-stretch justify-around safe-area-inset-bottom">
-          {navItems.map((item) => {
-            const isActive = pathname === item.href || (item.href !== '/products' && pathname.startsWith(item.href));
+          {bottomNavItems.map((item) => {
+            const isActive =
+              pathname === item.href ||
+              (item.href !== '/products' && pathname.startsWith(item.href));
             const Icon = item.icon;
+            const isAdminItem = 'isAdminBadge' in item && item.isAdminBadge;
 
             return (
               <Link
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'flex flex-col items-center justify-center gap-0.5 flex-1 py-2.5 min-h-[56px] text-xs font-medium transition-colors active:bg-muted/60',
+                  'flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-2.5 min-h-[56px] text-xs font-medium transition-colors duration-150',
                   isActive ? 'text-primary' : 'text-muted-foreground'
                 )}
               >
                 <div className="relative">
                   <Icon
                     className={cn(
-                      'size-6 transition-transform',
+                      'size-5 transition-transform duration-150',
                       isActive && 'scale-110'
                     )}
                   />
@@ -276,11 +420,13 @@ export default function DashboardLayout({
                       {item.badge > 99 ? '99+' : item.badge}
                     </span>
                   )}
-                  {item.badge === 'Admin' && (
+                  {isAdminItem && (
                     <span className="absolute -top-1 -right-2 size-2 bg-amber-500 rounded-full" />
                   )}
                 </div>
-                <span className="text-[10px] leading-tight">{item.label}</span>
+                <span className="text-[10px] leading-tight truncate max-w-full px-1 text-center">
+                  {item.label}
+                </span>
               </Link>
             );
           })}

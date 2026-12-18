@@ -1,12 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { usePrintQueue } from '../hooks/use-print-queue';
 import { Button } from '@/shared/ui';
-import { TsplPreviewModal } from './TsplPreviewModal';
-import { PrinterSettingsModal } from './PrinterSettingsModal';
-import { ArrowLeft, Trash2, Settings2 } from 'lucide-react';
+import { ArrowLeft, Trash2 } from 'lucide-react';
 import {
   PrintQueueEmptyState,
   PrintQueueItemList,
@@ -31,22 +29,17 @@ export function PrintQueuePage() {
     previewItem,
     getItemTemplate,
     isSendingPdf,
-    isTsplModalOpen,
-    setIsTsplModalOpen,
-    handleBrowserPrint,
     handleSendPdfToService,
   } = usePrintQueue();
 
-  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-
   return (
-    <div className="flex flex-col gap-4 sm:gap-6">
+    <div className="flex flex-col gap-4 sm:gap-5">
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Link
             href="/products"
-            className="text-muted-foreground hover:text-foreground transition-colors p-1.5 -ml-1.5 rounded-md active:bg-muted/60"
+            className="text-muted-foreground hover:text-foreground transition-colors p-1.5 -ml-1.5 rounded-xl active:bg-secondary/60"
           >
             <ArrowLeft className="size-5" />
           </Link>
@@ -55,44 +48,41 @@ export function PrintQueuePage() {
               Очередь печати
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground hidden sm:block mt-0.5">
-              Настройте шаблон, проверьте количество и отправьте ценники на принтер
+              Выберите шаблон, проверьте количество и отправьте ценники на принтер
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        {items.length > 0 && (
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
-            onClick={() => setIsSettingsModalOpen(true)}
-            className="gap-1.5 font-medium"
-            title="Настройка IP-адреса сервиса печати"
+            onClick={clearCart}
+            className="text-destructive hover:bg-destructive/12 hover:text-destructive shrink-0"
           >
-            <Settings2 className="size-3.5" />
-            <span className="hidden sm:inline">Сервер печати (IP)</span>
-            <span className="sm:hidden">IP принтера</span>
+            <Trash2 data-icon="inline-start" />
+            <span className="hidden sm:inline">Очистить всю</span>
           </Button>
-
-          {items.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={clearCart}
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive shrink-0"
-            >
-              <Trash2 data-icon="inline-start" />
-              <span className="hidden sm:inline">Очистить всю</span>
-            </Button>
-          )}
-        </div>
+        )}
       </div>
 
       {items.length === 0 ? (
         <PrintQueueEmptyState />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Items List */}
-          <div className="lg:col-span-7 flex flex-col gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[auto_1fr] gap-5 items-start">
+          {/* Print Actions Card: first at top on mobile, top-right on desktop */}
+          <div className="lg:col-span-5 lg:col-start-8 lg:row-start-1">
+            <PrintActionsCard
+              totalLabelsCount={totalLabelsCount}
+              itemsCount={items.length}
+              activeTemplate={activeTemplate}
+              isSendingPdf={isSendingPdf}
+              onSendPdfToService={handleSendPdfToService}
+            />
+          </div>
+
+          {/* Items List: left column on desktop, second on mobile */}
+          <div className="lg:col-span-7 lg:col-start-1 lg:row-start-1 lg:row-span-2 flex flex-col gap-4">
             <PrintQueueItemList
               items={items}
               totalLabelsCount={totalLabelsCount}
@@ -105,8 +95,8 @@ export function PrintQueuePage() {
             />
           </div>
 
-          {/* Right Column: Template selection, Preview & Actions */}
-          <div className="lg:col-span-5 flex flex-col gap-5">
+          {/* Template selection & Preview: right column under Print button on desktop, bottom on mobile */}
+          <div className="lg:col-span-5 lg:col-start-8 lg:row-start-2">
             <PrintPreviewCard
               templates={templates}
               isLoadingTemplates={isLoadingTemplates}
@@ -114,33 +104,10 @@ export function PrintQueuePage() {
               previewItem={previewItem}
               selectedTemplateId={selectedTemplateId}
               onSelectTemplateId={setSelectedTemplateId}
-              onOpenTsplModal={() => setIsTsplModalOpen(true)}
-            />
-
-            <PrintActionsCard
-              totalLabelsCount={totalLabelsCount}
-              itemsCount={items.length}
-              activeTemplate={activeTemplate}
-              isSendingPdf={isSendingPdf}
-              onSendPdfToService={handleSendPdfToService}
-              onBrowserPrint={handleBrowserPrint}
-              onOpenSettings={() => setIsSettingsModalOpen(true)}
             />
           </div>
         </div>
       )}
-
-      {/* TSPL Live Preview Modal */}
-      <TsplPreviewModal
-        isOpen={isTsplModalOpen}
-        onClose={() => setIsTsplModalOpen(false)}
-      />
-
-      {/* Printer Server IP Settings Modal */}
-      <PrinterSettingsModal
-        isOpen={isSettingsModalOpen}
-        onClose={() => setIsSettingsModalOpen(false)}
-      />
     </div>
   );
 }

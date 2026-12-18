@@ -2,13 +2,12 @@
 
 import { useState } from 'react';
 import { usePrintCart } from '../model/print-cart-store';
-import { useTemplates, resolveItemTemplate, type PrintTemplate } from '@/features/templates';
+import { useTemplates, type PrintTemplate } from '@/features/templates';
 import { sendToLocalPrinter, sendPdfToLocalPrinter } from '../api/printer';
 import {
   generateLabelsPdf,
   downloadLabelsPdf,
   openLabelsPdfInNewTab,
-  printViaBrowser,
 } from '../lib/pdf-generator';
 import type { PrintJobItem } from '../types';
 import { toast } from 'sonner';
@@ -17,29 +16,23 @@ export function usePrintQueue() {
   const { items, totalLabelsCount, updateQuantity, removeItem, clearCart } = usePrintCart();
   const { data: templates, isLoading: isLoadingTemplates } = useTemplates();
 
-  // 'auto' is default for smart routing (piece vs weight), or specific template ID
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('auto');
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
   const [previewItemIndex, setPreviewItemIndex] = useState<number>(0);
   const [isPrinting, setIsPrinting] = useState(false);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [isSendingPdf, setIsSendingPdf] = useState(false);
-  const [isTsplModalOpen, setIsTsplModalOpen] = useState(false);
 
-  // Helper to resolve template for a specific item
-  const getItemTemplate = (item: PrintJobItem): PrintTemplate => {
-    return (
-      resolveItemTemplate(item, templates, selectedTemplateId) ||
-      templates?.find((t) => t.isDefault) ||
-      templates?.[0]!
-    );
+  const defaultTemplate = templates?.find((t) => t.isDefault) || templates?.[0];
+  const activeTemplate: PrintTemplate | undefined =
+    (selectedTemplateId ? templates?.find((t) => t.id === selectedTemplateId) : undefined) ||
+    defaultTemplate;
+  const effectiveTemplateId = activeTemplate?.id || '';
+
+  const getItemTemplate = (): PrintTemplate => {
+    return activeTemplate as PrintTemplate;
   };
 
   const previewItem = items[previewItemIndex] || items[0];
-
-  // Active template resolution for the currently selected preview item
-  const activeTemplate: PrintTemplate | undefined = previewItem
-    ? getItemTemplate(previewItem)
-    : templates?.find((t) => t.isDefault) || templates?.[0];
 
   const handlePrint = async () => {
     if (items.length === 0) {
@@ -59,7 +52,7 @@ export function usePrintQueue() {
       const groups = new Map<string, { template: PrintTemplate; items: PrintJobItem[] }>();
 
       for (const item of items) {
-        const tpl = getItemTemplate(item);
+        const tpl = getItemTemplate();
         if (!tpl) continue;
         const existing = groups.get(tpl.id);
         if (existing) {
@@ -104,27 +97,6 @@ export function usePrintQueue() {
     }
   };
 
-  const handleBrowserPrint = () => {
-    if (items.length === 0) {
-      toast.warning('Очередь печати пуста.');
-      return;
-    }
-    if (!activeTemplate) {
-      toast.error('Не выбран шаблон печати.');
-      return;
-    }
-
-    try {
-      printViaBrowser(activeTemplate, items, (item) => getItemTemplate(item));
-      toast.success('Открыт системный диалог печати Windows', {
-        description: 'Совет: выберите поля «Отсутствуют» (None) для 100% точного размера термоэтикетки.',
-      });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Ошибка формирования печати';
-      toast.error(msg);
-    }
-  };
-
   const handleDownloadPdf = async () => {
     if (items.length === 0 || !activeTemplate) return;
     setIsGeneratingPdf(true);
@@ -132,7 +104,7 @@ export function usePrintQueue() {
       await downloadLabelsPdf({
         template: activeTemplate,
         items,
-        resolveTemplate: (item) => getItemTemplate(item),
+        resolveTemplate: () => getItemTemplate(),
       });
       toast.success('PDF файл с ценниками успешно сгенерирован и скачан');
     } catch (err: unknown) {
@@ -150,7 +122,7 @@ export function usePrintQueue() {
       await openLabelsPdfInNewTab({
         template: activeTemplate,
         items,
-        resolveTemplate: (item) => getItemTemplate(item),
+        resolveTemplate: () => getItemTemplate(),
       });
       toast.success('PDF открыт в новой вкладке для просмотра и печати');
     } catch (err: unknown) {
@@ -177,7 +149,7 @@ export function usePrintQueue() {
       const doc = await generateLabelsPdf({
         template: activeTemplate,
         items,
-        resolveTemplate: (item) => getItemTemplate(item),
+        resolveTemplate: () => getItemTemplate(),
       });
       const rawUri = doc.output('datauristring');
       const pdfBase64 = rawUri.includes('base64,') ? rawUri.split('base64,')[1] : rawUri;
@@ -209,7 +181,7 @@ export function usePrintQueue() {
     clearCart,
     templates,
     isLoadingTemplates,
-    selectedTemplateId,
+    selectedTemplateId: effectiveTemplateId,
     setSelectedTemplateId,
     previewItemIndex,
     setPreviewItemIndex,
@@ -219,10 +191,7 @@ export function usePrintQueue() {
     isPrinting,
     isGeneratingPdf,
     isSendingPdf,
-    isTsplModalOpen,
-    setIsTsplModalOpen,
     handlePrint,
-    handleBrowserPrint,
     handleDownloadPdf,
     handleOpenPdf,
     handleSendPdfToService,

@@ -42,6 +42,7 @@ interface LabelLivePreviewProps {
   onDeleteElement?: (id: string) => void;
   product?: SampleProduct;
   showControls?: boolean;
+  showInfoBadge?: boolean;
   isInteractive?: boolean;
   viewMode?: 'piece' | 'weight';
   onViewModeChange?: (mode: 'piece' | 'weight') => void;
@@ -62,6 +63,7 @@ export function LabelLivePreview({
   onDeleteElement,
   product,
   showControls = true,
+  showInfoBadge = true,
   isInteractive = true,
   viewMode,
   onViewModeChange,
@@ -73,13 +75,12 @@ export function LabelLivePreview({
   const [activeGuides, setActiveGuides] = useState<ActiveGuide[]>([]);
   const [dragCoordinates, setDragCoordinates] = useState<{ x: number; y: number } | null>(null);
 
-  useEffect(() => {
-    if (viewMode === 'weight' && sampleIndex < 2) {
-      setSampleIndex(2);
-    } else if (viewMode === 'piece' && sampleIndex >= 2) {
-      setSampleIndex(0);
-    }
-  }, [viewMode]);
+  const effectiveSampleIndex =
+    viewMode === 'weight' && sampleIndex < 2
+      ? 2
+      : viewMode === 'piece' && sampleIndex >= 2
+      ? 0
+      : sampleIndex;
 
   const handleSampleChange = (idx: number) => {
     setSampleIndex(idx);
@@ -99,7 +100,7 @@ export function LabelLivePreview({
     elId: string;
   } | null>(null);
 
-  const activeProduct = product || SAMPLE_PRODUCTS[sampleIndex];
+  const activeProduct = product || SAMPLE_PRODUCTS[effectiveSampleIndex];
 
   // Active elements list resolved based on weight vs piece
   const isWeight = Boolean(activeProduct?.isWeight ?? (viewMode === 'weight'));
@@ -230,7 +231,7 @@ export function LabelLivePreview({
       {/* Interactive Controls Bar: Sample Switcher, Zoom, Smart Guides & Grid */}
       {showControls && (
         <LabelPreviewToolbar
-          sampleIndex={sampleIndex}
+          sampleIndex={effectiveSampleIndex}
           onSampleChange={handleSampleChange}
           zoom={zoom}
           onZoomIn={() => setZoom((z) => Math.min(2.0, +(z + 0.25).toFixed(2)))}
@@ -486,17 +487,19 @@ export function LabelLivePreview({
       </div>
 
       {/* Info Badge */}
-      <div className="mt-3 flex items-center gap-2 text-xs font-mono text-slate-500 dark:text-slate-400 bg-white/90 dark:bg-slate-800/90 px-3 py-1 rounded-full border border-slate-200 dark:border-slate-700 shadow-2xs">
-        <span>Размер: {widthMm} × {heightMm} мм</span>
-        <span>•</span>
-        <span>Элементов: {sortedElements.filter((e) => e.visible).length} активных</span>
-        {isRotated && (
-          <>
-            <span>•</span>
-            <span className="text-amber-600 dark:text-amber-400 font-semibold">Поворот 180°</span>
-          </>
-        )}
-      </div>
+      {showInfoBadge && (
+        <div className="mt-3 flex items-center gap-2 text-xs font-mono text-slate-500 dark:text-slate-400 bg-white/90 dark:bg-slate-800/90 px-3 py-1 rounded-full border border-slate-200 dark:border-slate-700 shadow-2xs">
+          <span>Размер: {widthMm} × {heightMm} мм</span>
+          <span>•</span>
+          <span>Элементов: {sortedElements.filter((e) => e.visible).length} активных</span>
+          {isRotated && (
+            <>
+              <span>•</span>
+              <span className="text-amber-600 dark:text-amber-400 font-semibold">Поворот 180°</span>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

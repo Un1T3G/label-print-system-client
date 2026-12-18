@@ -19,10 +19,11 @@ import {
   ShieldCheck,
   Store,
   AlertTriangle,
+  Plus,
 } from 'lucide-react';
 import { useSuppliesQuery } from '../hooks/use-supplies';
 import { SuppliesMetrics } from './SuppliesMetrics';
-import { SuppliesFilters, type DatePreset } from './SuppliesFilters';
+import { SuppliesFilters } from './SuppliesFilters';
 import { SuppliesTable } from './SuppliesTable';
 import { SupplyDetailsModal } from './SupplyDetailsModal';
 import { usePrintCart } from '@/features/print';
@@ -84,7 +85,7 @@ export function SuppliesPage() {
   const totalCount = data?.totalCount || 0;
   const totalPages = Math.ceil(totalCount / pageSize);
 
-  const handleRangeChange = (fromTime: number, toTime: number, _preset: DatePreset) => {
+  const handleRangeChange = (fromTime: number, toTime: number) => {
     setDateRange({ fromTime, toTime });
     setPage(0);
   };
@@ -133,8 +134,14 @@ export function SuppliesPage() {
           </p>
         </div>
 
-        {/* Link to Print Queue */}
-        <div className="flex items-center gap-2">
+        {/* Actions: Create Supply & Link to Print Queue */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/admin/supplies/new">
+            <Button size="sm" className="h-9 gap-1.5 text-xs font-semibold shadow-sm">
+              <Plus className="size-4" />
+              <span>Создать приёмку</span>
+            </Button>
+          </Link>
           <Link href="/print">
             <Button variant="outline" size="sm" className="h-9 gap-2 text-xs font-medium">
               <Printer className="size-4 text-primary" />

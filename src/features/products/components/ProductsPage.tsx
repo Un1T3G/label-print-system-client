@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useProductsInfinite } from '../hooks/use-products-infinite';
 import { useBarcodeScannerListener } from '../hooks/use-barcode-scanner';
 import type { UmagProduct } from '../types';
@@ -41,7 +41,10 @@ export function ProductsPage() {
   const { items: cartItems, addItem, updateQuantity, removeItem } = usePrintCart();
 
   // Flatten all pages into one list
-  const products: UmagProduct[] = data?.pages.flatMap((p) => p.content) ?? [];
+  const products: UmagProduct[] = useMemo(
+    () => data?.pages.flatMap((p) => p.content) ?? [],
+    [data?.pages]
+  );
   const totalCount = data?.pages[0]?.totalCount ?? 0;
 
   // Sentinel ref for IntersectionObserver (infinite scroll trigger)
@@ -85,20 +88,33 @@ export function ProductsPage() {
     },
   });
 
-  const isProductInCart = (barcode: number) =>
-    cartItems.some((item) => item.barcode === String(barcode));
-
-  const getProductCartCount = (barcode: number) =>
-    cartItems.find((item) => item.barcode === String(barcode))?.quantity || 0;
-
-  const handleDecrement = (product: UmagProduct) => {
-    const current = getProductCartCount(product.barcode);
-    if (current <= 1) {
-      removeItem(String(product.barcode));
-    } else {
-      updateQuantity(String(product.barcode), current - 1);
+  const cartQuantityMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of cartItems) {
+      map.set(item.barcode, item.quantity);
     }
-  };
+    return map;
+  }, [cartItems]);
+
+  const handleAddToCart = useCallback(
+    (product: UmagProduct) => {
+      addItem(product, 1);
+    },
+    [addItem]
+  );
+
+  const handleDecrement = useCallback(
+    (product: UmagProduct) => {
+      const barcodeStr = String(product.barcode);
+      const current = cartQuantityMap.get(barcodeStr) || 0;
+      if (current <= 1) {
+        removeItem(barcodeStr);
+      } else {
+        updateQuantity(barcodeStr, current - 1);
+      }
+    },
+    [cartQuantityMap, removeItem, updateQuantity]
+  );
 
   const [isScannerOpen, setIsScannerOpen] = useState(false);
 
@@ -183,16 +199,19 @@ export function ProductsPage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {products.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                inCart={isProductInCart(product.barcode)}
-                cartCount={getProductCartCount(product.barcode)}
-                onAddToCart={(p) => addItem(p, 1)}
-                onDecrement={handleDecrement}
-              />
-            ))}
+            {products.map((product) => {
+              const qty = cartQuantityMap.get(String(product.barcode)) || 0;
+              return (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  inCart={qty > 0}
+                  cartCount={qty}
+                  onAddToCart={handleAddToCart}
+                  onDecrement={handleDecrement}
+                />
+              );
+            })}
           </div>
 
           {/* Sentinel element — triggers next page load when visible */}

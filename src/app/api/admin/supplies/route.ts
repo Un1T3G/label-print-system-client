@@ -1,1 +1,4 @@
-export { getSuppliesListHandler as GET } from '@/features/supplies/api/server';
+export {
+  getSuppliesListHandler as GET,
+  createSupplyDraftHandler as POST,
+} from '@/features/supplies/api/server';
